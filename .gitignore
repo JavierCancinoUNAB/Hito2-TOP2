@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+
+certs/aws-iot-device-sdk-python-v2/
+certs/*.pem
+certs/*.key
+certs/*.crt
+!certs/.gitkeep
+!certs/start.ps1
+!certs/aws-iot-policy-mineria.json
+
+*.log

@@ -1,0 +1,84 @@
+services:
+  mongodb:
+    image: mongo:7.0
+    restart: unless-stopped
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - mineria-net
+
+  sensor-simulator:
+    build:
+      context: ./sensor_simulator
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./certs:/app/certs:ro
+    networks:
+      - mineria-net
+
+  mqtt-ingestor:
+    build:
+      context: ./mqtt_ingestor
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ./certs:/app/certs:ro
+    networks:
+      - mineria-net
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    ports:
+      - "5000:5000"
+    networks:
+      - mineria-net
+
+  dashboard:
+    build:
+      context: ./dashboard
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    networks:
+      - mineria-net
+
+volumes:
+  mongo_data:
+
+networks:
+  mineria-net:
+    driver: bridge
